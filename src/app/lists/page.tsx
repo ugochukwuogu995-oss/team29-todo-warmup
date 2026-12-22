@@ -12,14 +12,18 @@ export default function Lists() {
   const [user, setUser] = useState<any>(null)
   const router = useRouter()
 
-    async function load() {
+      async function load() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return router.push('/login')
     setUser(user)
     const { data, error } = await supabase.from('lists').select('*').order('created_at')
     if (error) { alert('Load error: ' + error.message); return }
-    alert('Found lists: ' + (data?.length || 0) + ' for ' + user.email)
-    setLists((data || []).map((list: any) => ({ ...list, items: [] })))
+    const listsWithItems = await Promise.all((data || []).map(async (list: any) => {
+      const { data: items, error: itemError } = await supabase.from('items').select('id, done').eq('list_id', list.id)
+      if (itemError) alert('Items count error: ' + itemError.message)
+      return { ...list, items: items || [] }
+    }))
+    setLists(listsWithItems)
   }
   useEffect(() => { load() }, [])
 
