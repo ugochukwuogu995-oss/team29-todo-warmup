@@ -12,15 +12,14 @@ export default function Lists() {
   const [user, setUser] = useState<any>(null)
   const router = useRouter()
 
-      async function load() {
+  async function load() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return router.push('/login')
     setUser(user)
     const { data, error } = await supabase.from('lists').select('*').order('created_at')
     if (error) { alert('Load error: ' + error.message); return }
     const listsWithItems = await Promise.all((data || []).map(async (list: any) => {
-      const { data: items, error: itemError } = await supabase.from('items').select('id, done').eq('list_id', list.id)
-      if (itemError) alert('Items count error: ' + itemError.message)
+      const { data: items } = await supabase.from('items').select('id, done').eq('list_id', list.id)
       return { ...list, items: items || [] }
     }))
     setLists(listsWithItems)
@@ -63,7 +62,7 @@ export default function Lists() {
           const open = list.items?.filter(i => !i.done).length || 0
           return (
             <div key={list.id} className="border p-4 rounded flex justify-between">
-              <Link href={`/lists/${list.id}`} className="font-semibold">{list.name} <span className="text-sm text-gray-500">({open} open)</span></Link>
+              <Link href={`/lists/${list.id}`} prefetch={false} className="font-semibold">{list.name} <span className="text-sm text-gray-500">({open} open)</span></Link>
               <div className="space-x-2">
                 <button onClick={()=>renameList(list.id, list.name)}>Rename</button>
                 <button onClick={()=>deleteList(list.id)} className="text-red-600">Delete</button>

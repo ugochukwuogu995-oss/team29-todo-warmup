@@ -1,13 +1,13 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 
 type Item = { id: string; text: string; done: boolean; due_date: string | null }
 
-export default function ListDetail() {
-  const id = typeof window !== 'undefined' ? window.location.pathname.split('/').pop() : ''
+export default function ListDetail({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params)
   const [items, setItems] = useState<Item[]>([])
   const [listName, setListName] = useState('')
   const [text, setText] = useState('')
@@ -20,13 +20,13 @@ export default function ListDetail() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return router.push('/login')
     setUser(user)
-    const { data: list } = await supabase.from('lists').select('*').eq('id', id).single()
-    if (!list) return router.push('/lists')
+    const { data: list, error } = await supabase.from('lists').select('*').eq('id', id).single()
+    if (error || !list) { alert('List load error: ' + (error?.message || 'not found')); return }
     setListName(list.name)
     const { data } = await supabase.from('items').select('*').eq('list_id', id).order('created_at')
     setItems(data || [])
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [id])
 
   async function addItem(e: React.FormEvent) {
     e.preventDefault()
@@ -54,7 +54,7 @@ export default function ListDetail() {
 
   return (
     <main className="max-w-2xl mx-auto p-6">
-      <Link href="/lists" className="text-teal-600 underline">← Back to lists</Link>
+      <Link href="/lists" prefetch={false} className="text-teal-600 underline">← Back to lists</Link>
       <h1 className="text-2xl font-bold my-4">{listName} <span className="text-sm text-gray-500">({open} open)</span></h1>
       <form onSubmit={addItem} className="flex gap-2 mb-4 flex-wrap">
         <input className="border flex-1 p-3 rounded" placeholder="New item" value={text} onChange={e=>setText(e.target.value)} />
